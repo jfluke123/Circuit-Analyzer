@@ -65,6 +65,7 @@ int main(void) {
                 break;
             case 9:
                 printf("RLC Resonance\n");
+                rlc_resonance();
                 break;
             case 0:
                 printf("Exiting Circuit Analyzer...\n");

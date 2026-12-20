@@ -15,4 +15,12 @@ void rc_filter(void);
 
 void rl_filter(void);
 
+double calculate_rlc_resonant_frequency(double inductance, double capacitance);
+
+double calculate_rlc_quality_factor(double resistance, double inductance, double capacitance);
+
+double calculate_rlc_bandwidth(double resistance, double inductance);
+
+void rlc_resonance(void);
+
 #endif
