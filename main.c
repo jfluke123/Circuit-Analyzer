@@ -1,6 +1,89 @@
 #include <stdio.h>
+#include <stdlib.h>
+
+void display_menu(void);
 
 int main(void) {
-    printf("Hello, World!\n");
+
+    int choice = -1;
+
+    do {
+        display_menu();
+
+        if (scanf("%d", &choice) != 1) {
+            printf("Invalid input. Please enter an integer.\n");
+
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF);
+
+            if (ch == EOF)
+                return 0;
+
+            choice = -1;
+            continue;
+        }
+
+        if (choice < 0 || choice > 9) {
+            printf("Invalid input. Enter a number from 0-9.\n");
+            continue;
+        }
+
+        switch (choice) {
+            case 1:
+                printf("Ohm's Law\n");
+                break;
+            case 2:
+                printf("Series Resistance\n");
+                break;
+            case 3:
+                printf("Parallel Resistance\n");
+                break;
+            case 4:
+                printf("Voltage Divider\n");
+                break;
+            case 5:
+                printf("Current Divider\n");
+                break;
+            case 6:
+                printf("Complex Impedance\n");
+                break;
+            case 7:
+                printf("RC Filter Analysis\n");
+                break;
+            case 8:
+                printf("RL Filter Analysis\n");
+                break;
+            case 9:
+                printf("RLC Resonance\n");
+                break;
+            case 0:
+                printf("Exiting Circuit Analyzer...\n");
+                break;
+        }
+
+        printf("\n");
+
+    } while (choice != 0);
+
     return 0;
+}
+
+void display_menu(void) {
+
+    // Print menu options
+    printf("===============================\n");
+    printf("%23s\n", "CIRCUIT ANALYZER");
+    printf("===============================\n");
+    printf("1. Ohm's Law\n");
+    printf("2. Series Resistance\n");
+    printf("3. Parallel Resistance\n");
+    printf("4. Voltage Divider\n");
+    printf("5. Current Divider\n");
+    printf("6. Complex Impedance\n");
+    printf("7. RC Filter Analysis\n");
+    printf("8. RL Filter Analysis\n");
+    printf("9. RLC Resonance\n");
+    printf("0. Exit\n");
+    printf("===============================\n");
+    printf("Enter your selection: ");
 }
