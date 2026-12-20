@@ -187,5 +187,94 @@ void parallel_resistance(void) {
     double result = calculate_parallel_resistance(resistances, count);
 
     printf("Equivalent resistance = %.4f Ohms\n", result);
+}
 
+double calculate_voltage_divider(double voltage, double resistance, double total_resistance) {
+
+    return voltage * (resistance / total_resistance);
+}
+
+double calculate_current_divider(double current, double resistance, double equivalent_resistance) {
+
+    return current * (equivalent_resistance / resistance);
+}
+
+void voltage_divider(void) {
+    double resistances[MAX_RESISTORS];
+    double voltage;
+
+    printf("\n---- VOLTAGE DIVIDER ----\n");
+
+    int count = read_resistors(resistances);
+
+    if (count == 0)
+        return;
+
+    double total = calculate_series_resistance(resistances, count);
+
+    if (total <= 0 || !isfinite(total)) {
+        printf("Invalid total resistance.\n");
+        return;
+    }
+
+    printf("Enter source voltage (V); ");
+
+    if (scanf("%lf", &voltage) != 1 || !isfinite(voltage)) {
+        printf("Invalid voltage.\n");
+
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF);
+
+        return;
+    }
+
+    printf("\nTotal resistance = %.4f Ohms\n", total);
+
+    for (int i = 0; i< count; i++) {
+
+        double result = calculate_voltage_divider(voltage, resistances[i], total);
+
+        printf("Voltage across R%d = %.4f V\n", i + 1, result);
+    }
+}
+
+void current_divider(void) {
+    double resistances[MAX_RESISTORS];
+    double current;
+
+    printf("\n---- CURRENT DIVIDER ----\n");
+
+    int count = read_resistors(resistances);
+
+    if (count == 0)
+        return;
+
+    for (int i = 0; i < count; i++) {
+        if (resistances[i] <= 0) {
+            printf("All resistances must be positive.\n");
+            return;
+        }
+    }
+
+    double equivalent = calculate_parallel_resistance(resistances, count);
+
+    printf("Enter source current (A); ");
+
+    if (scanf("%lf", &current) != 1 || !isfinite(current)) {
+        printf("Invalid current.\n");
+
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF);
+
+        return;
+    }
+
+    printf("\nEquivalent resistance = %.4f Ohms\n", equivalent);
+
+    for (int i = 0; i < count; i++) {
+
+        double result = calculate_current_divider(current, resistances[i], equivalent);
+
+        printf("Current through R%d = %.4f A\n", i + 1, result);
+    }
 }
