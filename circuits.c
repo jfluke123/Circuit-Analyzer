@@ -1,5 +1,8 @@
 #include <stdio.h>
 #include "circuits.h"
+#include <math.h>
+
+#define MAX_RESISTORS 100
 
 double calculate_voltage(double current, double resistance) {
     return current * resistance;
@@ -97,4 +100,92 @@ void ohms_law(void) {
     // Clear remaining input before returning
     int ch;
     while ((ch = getchar()) != '\n' && ch != EOF);
+}
+
+
+static int read_resistors(double resistances[]) {
+    int count;
+    printf("Enter number of resistors (1-100): ");
+    if (scanf("%d", &count) != 1 || count < 1 || count > MAX_RESISTORS) {
+
+        printf("Invalid number of resistors.\n");
+
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF);
+        return 0;
+    }
+
+    for (int i = 0; i < count; i++) {
+        printf("Enter R%d (Ohms): ", i + 1);
+
+        if (scanf("%lf", &resistances[i]) != 1 ||
+            !isfinite(resistances[i]) ||
+            resistances[i] < 0) {
+
+            printf("Invalid resistance.\n");
+
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF);
+
+            return 0;
+            }
+    }
+
+    return count;
+}
+
+
+
+double calculate_series_resistance(const double resistances[], int count) {
+    double total = 0.0;
+    for (int i = 0; i < count; i++) {
+        total = total + resistances[i];
+    }
+
+    return total;
+}
+
+double calculate_parallel_resistance(const double resistances[], int count) {
+    double sum = 0.0;
+
+    for (int i = 0; i < count; i++) {
+
+        if (resistances[i] == 0)
+            return 0.0;
+
+        sum = sum + 1.0 / resistances[i];
+    }
+
+    return 1.0 / sum;
+}
+
+void series_resistance(void) {
+    double resistances[MAX_RESISTORS];
+
+    printf("\n---- SERIES RESISTANCE ----\n");
+
+    int count = read_resistors(resistances);
+
+    if (count == 0)
+        return;
+
+    double result = calculate_series_resistance(resistances, count);
+
+    printf("Equivalent resistance = %.4f Ohms\n", result);
+}
+
+void parallel_resistance(void) {
+    double resistances[MAX_RESISTORS];
+
+    printf("\n---- PARALLEL RESISTANCE ----\n");
+
+    int count = read_resistors(resistances);
+
+    if (count == 0)
+        return;
+
+    double result = calculate_parallel_resistance(resistances, count);
+
+    printf("Equivalent resistance = %.4f Ohms\n", result);
+
 }
