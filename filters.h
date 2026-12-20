@@ -1,8 +1,18 @@
-//
-// Created by jfluk on 12/20/2026.
-//
+#ifndef FILTERS_H
+#define FILTERS_H
 
-#ifndef CIRCUIT_ANALYZER_FILTERS_H
-#define CIRCUIT_ANALYZER_FILTERS_H
+#include <complex.h>
 
-#endif //CIRCUIT_ANALYZER_FILTERS_H
+double calculate_rc_cutoff(double resistance,double capacitance);
+
+double calculate_rl_cutoff(double resistance, double inductance);
+
+double complex low_pass_response(double frequency, double time_constant);
+
+double complex high_pass_response(double frequency, double time_constant);
+
+void rc_filter(void);
+
+void rl_filter(void);
+
+#endif

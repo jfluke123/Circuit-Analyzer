@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "circuits.h"
+#include "filters.h"
 
 void display_menu(void);
 
@@ -56,9 +57,11 @@ int main(void) {
                 break;
             case 7:
                 printf("RC Filter Analysis\n");
+                rc_filter();
                 break;
             case 8:
                 printf("RL Filter Analysis\n");
+                rl_filter();
                 break;
             case 9:
                 printf("RLC Resonance\n");
