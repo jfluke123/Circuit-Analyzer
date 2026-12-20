@@ -28,3 +28,12 @@ endif()
 enable_testing()
 
 add_test(NAME CircuitAnalyzerTests COMMAND Circuit_Tests)
+# GUI calculation engine
+add_executable(Circuit_GUI_Filter
+        gui_filter.c
+        filters.c
+)
+
+if(UNIX)
+    target_link_libraries(Circuit_GUI_Filter PRIVATE m)
+endif()
