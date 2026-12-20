@@ -4,6 +4,8 @@
 #include "filters.h"
 
 #define PI 3.14159265358979323846
+static void export_bode_csv(double time_constant,double cutoff, int filter_type);
+
 
 static void clear_input(void) {
     int ch;
@@ -135,6 +137,8 @@ void rc_filter(void) {
         response = high_pass_response(frequency, time_constant);
 
     print_filter_results(response, cutoff, time_constant, frequency);
+
+    export_bode_csv(time_constant, cutoff, choice);
 }
 
 void rl_filter(void) {
@@ -171,8 +175,9 @@ void rl_filter(void) {
      else
         response = high_pass_response(frequency, time_constant);
 
-    print_filter_results(response, cutoff,
-                         time_constant, frequency);
+    print_filter_results(response, cutoff, time_constant, frequency);
+
+    export_bode_csv(time_constant, cutoff, choice);
 }
 
 double calculate_rlc_resonant_frequency(double inductance, double capacitance) {
@@ -284,4 +289,45 @@ void rlc_resonance(void) {
 
         printf("Damping type: Overdamped\n");
     }
+}
+
+static void export_bode_csv(double time_constant,double cutoff, int filter_type) {
+
+    FILE *file = fopen("bode_data.csv", "w");
+
+    if (file == NULL) {
+        printf("Error creating Bode data file.\n");
+        return;
+    }
+
+    int num_points = 401;
+
+    fprintf(file,"frequency_hz,magnitude_db,phase_deg,cutoff_hz\n");
+
+    for (int i = 0; i < num_points; i++) {
+
+        double exponent = -2.0 + 4.0 * i / (num_points - 1);
+
+        double frequency = cutoff * pow(10.0, exponent);
+
+        double complex response;
+
+        if (filter_type == 1)
+            response = low_pass_response(frequency,time_constant);
+        else
+            response = high_pass_response(frequency,time_constant);
+
+        double magnitude_db = 20.0 * log10(cabs(response));
+
+        double phase = carg(response) * 180.0 / PI;
+
+        fprintf(file, "%.12g,%.12g,%.12g,%.12g\n",frequency, magnitude_db, phase, cutoff);
+    }
+
+    if (fclose(file) != 0) {
+        printf("Error saving Bode data.\n");
+        return;
+    }
+
+    printf("\nBode data exported to bode_data.csv\n");
 }
