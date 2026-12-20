@@ -1,12 +1,13 @@
-"""Launch from the same folder as the original gui.py."""
+"""Circuit Analyzer desktop UI. All electrical results come from Circuit_Dashboard."""
 import math
-import cmath
+import os, sys
+from pathlib import Path
 import subprocess
 import tkinter as tk
 from tkinter import filedialog, messagebox
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-from gui import analyze, plot, find_engine, BG, PANEL, FIELD, INK, MUTED, BLUE, MINT, GOLD
+from plotting import plot, BG, PANEL, FIELD, INK, MUTED, BLUE, MINT, GOLD
 
 TOOLS = ["Ohm's law", "Series resistance", "Parallel resistance", "Voltage divider",
          "Current divider", "Complex impedance", "RC filter", "RL filter", "RLC resonance"]
@@ -36,154 +37,239 @@ def visible(i, mode):
     return list(range(len(FIELDS[i])))
 
 
-def solve(i, mode, raw, engine=None):
+ROOT = Path(__file__).resolve().parent
+BUILD = "Build Circuit_Dashboard in CLion, then click Calculate."
+METRICS = [
+    [("Voltage","V"),("Current","A"),("Resistance","Ω"),("Power","W")],
+    [("Equivalent","Ω"),("Resistors","")],
+    [("Equivalent","Ω"),("Resistors","")],
+    [("V across R2","V"),("V across R1","V"),("Current","A")],
+    [("I through R1","A"),("I through R2","A"),("Voltage","V")],
+    [("Magnitude","Ω"),("Phase","°"),("Real","Ω"),("Imaginary","Ω")],
+    [("Cutoff","Hz"),("Gain","dB"),("Phase","°")],
+    [("Cutoff","Hz"),("Gain","dB"),("Phase","°")],
+    [("Resonance","Hz"),("Q",""),("Bandwidth","Hz"),("Lower −3 dB","Hz"),
+     ("Upper −3 dB","Hz"),("Damping ratio","")]]
+
+
+def invoke(path,*args):
+    proc = subprocess.run([str(path),*args],capture_output=True,text=True,timeout=6,
+                          creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    if proc.returncode:
+        raise ValueError(proc.stderr.strip() or BUILD)
+    return proc.stdout.strip()
+
+
+def find_engine():
+    name = "Circuit_Dashboard" + (".exe" if os.name=="nt" else "")
+    paths = [p for d in [ROOT/"build",*ROOT.glob("cmake-build-*")]
+             for p in (d/name,d/"Debug"/name,d/"Release"/name) if p.is_file()]
+    if not paths:
+        raise ValueError(BUILD)
+    path = max(paths,key=lambda p:p.stat().st_mtime)
+    for file in ("dashboard_engine.c","circuits.c","filters.c","filters.h","circuits.h"):
+        source = ROOT/file
+        if source.exists() and source.stat().st_mtime > path.stat().st_mtime+1:
+            raise ValueError("C sources have changed. "+BUILD)
+    if invoke(path,"version")!="circuit-dashboard-1":
+        raise ValueError("Incompatible engine. "+BUILD)
+    return path
+
+
+def solve(i,mode,raw,engine):
     values = []
-    for j in visible(i, mode):
+    for j in visible(i,mode):
         for token in raw[j].split(",") if i in (1,2) else [raw[j]]:
             try:
                 x = float(token)
             except ValueError:
-                raise ValueError("Check " + FIELDS[i][j][0] + ". Enter numeric values only.")
+                raise ValueError("Check "+FIELDS[i][j][0]+". Enter numbers only.")
             if not math.isfinite(x) or not 1e-12 <= x <= 1e12:
                 raise ValueError("Use positive values from 1e-12 to 1e12.")
             values.append(x)
+    if i in (1,2) and not 2 <= len(values) <= 8:
+        raise ValueError("Enter 2 to 8 resistors separated by commas.")
+    op = [mode,"series","parallel","vd","id",mode,"RC","RL","resonance"][i]
+    if i in (6,7):
+        op += "-low" if mode=="Low-pass" else "-high"
+    rows = [list(map(float,line.split())) for line in
+            invoke(engine,op,*map(str,values)).splitlines()]
+    expected = [1]+[3]*402 if i in (6,7) else [6]+[2]*501 if i==8 else [len(METRICS[i])]
+    if list(map(len,rows)) != expected or not all(math.isfinite(x) for row in rows for x in row):
+        raise ValueError("Unexpected calculation output. "+BUILD)
+    nums = rows[0]
     chart = None
-    if i == 0:
-        a,b = values
-        v,amp,r = {"Voltage":(a*b,a,b), "Current":(a,a/b,b), "Resistance":(a,b,a/b)}[mode]
-        result = [("Voltage",v,"V"),("Current",amp,"A"),("Resistance",r,"Ω")]
+    if i in (6,7):
+        chart = nums[0],rows[2:],rows[1]
+        nums = nums+rows[1][1:]
+    elif i==8:
+        chart = rows[1:]
+    result = [(name,x,unit) for (name,unit),x in zip(METRICS[i],nums)]
+    if i==0:
         result.insert(0,result.pop(OPTIONS[0].index(mode)))
-        result.append(("Power",v*amp,"W"))
-    elif i in (1,2):
-        if not 2 <= len(values) <= 8:
-            raise ValueError("Enter 2 to 8 resistors separated by commas.")
-        eq = sum(values) if i == 1 else 1/sum(1/x for x in values)
-        result = [("Equivalent",eq,"Ω"),("Resistors",len(values),"")]
-    elif i in (3,4):
-        source,a,b = values
-        if i == 3:
-            result = [("V across R2",source*b/(a+b),"V"),("V across R1",source*a/(a+b),"V"),
-                      ("Current",source/(a+b),"A")]
-        else:
-            result = [("I through R1",source*b/(a+b),"A"),("I through R2",source*a/(a+b),"A"),
-                      ("Voltage",source*a*b/(a+b),"V")]
-    elif i == 5:
-        d = dict(zip(visible(i,mode),values))
-        w = math.tau*d.get(3,1)
-        z = complex(d.get(0,0), w*d.get(1,0)*1e-3 - (1/(w*d[2]*1e-6) if 2 in d else 0))
-        result = [("Magnitude",abs(z),"Ω"),("Phase",math.degrees(cmath.phase(z)),"°"),
-                  ("Real",z.real,"Ω"),("Imaginary",z.imag,"Ω")]
-    elif i in (6,7):
-        chart = analyze(TOOLS[i][:2], mode, *values, engine=engine)
-        fc, _, point = chart
-        result = [("Cutoff",fc,"Hz"),("Gain",point[1],"dB"),("Phase",point[2],"°")]
-    else:
-        r,l,c = values
-        l *= 1e-3
-        c *= 1e-6
-        f0 = 1/(math.tau*math.sqrt(l*c))
-        q = math.sqrt(l/c)/r
-        bw = r/(math.tau*l)
-        hi = math.hypot(f0,bw/2)+bw/2
-        lo = f0*(f0/hi)
-        if q > 1e5:
-            raise ValueError("Q is too high to resolve this resonance plot.")
-        result = [("Resonance",f0,"Hz"),("Q",q,""),("Bandwidth",bw,"Hz"),
-                  ("Lower −3 dB",lo,"Hz"),("Upper −3 dB",hi,"Hz"),("Damping ratio",1/(2*q),"")]
-        chart = f0,lo,hi,q
-    return result, values, chart
+    return result,values,chart
 
 
-def schematic(ax, parts, parallel, selected):
-    """Draw a two-terminal network. Each component is a clickable artist."""
-    ax.set_xlim(0, 10.8 if parallel else 10)
-    ax.set_ylim(0, 3)
+def schematic(ax,i,mode,values,result,selected):
+    """Draw the actual connection order and mark the measurement nodes."""
+    from matplotlib.patches import Circle
+    ax.set_xlim(-.5,12.6)
+    ax.set_ylim(-.75,4.45)
+    ax.set_aspect("equal",adjustable="box")
     ax.axis("off")
-    def wire(x,y):
-        ax.plot(x,y,color=MUTED,lw=1.6)
-    n = len(parts)
-    if parallel:
-        wire([.5,9.5],[2.6,2.6])
-        wire([.5,9.5],[.4,.4])
-    else:
-        wire([.5,9.5],[1.5,1.5])
-    for index,(symbol,value,key) in enumerate(parts):
-        x = .5 + 9*(index+.5)/n
-        y = 1.5
-        width = min(1.45,6/n)
-        if parallel:
-            wire([x,x],[.4,2.6])
-        else:
-            ax.plot([x-width/2,x+width/2],[y,y],color=BG,lw=5)
-        color = GOLD if key == selected else MINT
-        if symbol == "C":
-            xs,ys = [-.5,-.07,-.07,-.07,None,.07,.07,.07,.5],[0,0,.32,-.32,None,-.32,.32,0,0]
-        elif symbol == "L":
-            xs = [k/100-.5 for k in range(101)]
-            ys = [.35*abs(math.sin(4*math.pi*(v+.5))) for v in xs]
-        else:
-            xs = [-.5,-.4,-.3,-.1,.1,.3,.4,.5]
-            ys = [0,0,.19,-.19,.19,-.19,0,0]
-        xx = [x+width*v if v is not None else None for v in xs]
-        yy = [y+v if v is not None else None for v in ys]
-        if parallel:
-            ax.plot([x,x],[1.1,1.9],color=BG,lw=5)
-            xx,yy = [x+v for v in ys],[y+1.6*v for v in xs]
-        line, = ax.plot(xx,yy,color=color,lw=2.3,picker=8)
-        line.set_gid(str(key))
-        for text,dy in [(symbol,.76),(value,-.76)]:
-            item = ax.text(x+(0.28 if parallel else 0),y+dy,text,color=color if dy>0 else INK,ha="left" if parallel else "center",va="center",
-                           fontsize=9 if n<5 else 7,picker=True,
-                           bbox=dict(facecolor=BG,edgecolor="none",pad=1))
+
+    def wire(xs,ys,color=MUTED):
+        ax.plot(xs,ys,color=color,lw=1.6,solid_capstyle="round")
+
+    def text(x,y,s,color=INK,size=9,key=None):
+        item=ax.text(x,y,s,color=color,fontsize=size,ha="center",va="center")
+        if key is not None:
+            item.set_picker(True)
             item.set_gid(str(key))
 
+    def node(x,y):
+        ax.scatter([x],[y],s=17,color=GOLD,zorder=5)
 
-def draw(fig,i,mode,values,chart,selected=None):
+    def part(x,y,w,symbol,label,key,vertical=False):
+        color=GOLD if selected==key else MINT
+        if symbol=="C":
+            u=[-.5,-.07,-.07,-.07,None,.07,.07,.07,.5]
+            v=[0,0,.28,-.28,None,-.28,.28,0,0]
+        elif symbol=="L":
+            u=[k/100-.5 for k in range(101)]
+            v=[.29*abs(math.sin(4*math.pi*(t+.5))) for t in u]
+        else:
+            u=[-.5,-.36,-.30,-.18,-.06,.06,.18,.30,.36,.5]
+            v=[0,0,.17,-.17,.17,-.17,.17,-.17,0,0]
+        xs=[None if a is None else x+(b if vertical else w*a) for a,b in zip(u,v)]
+        ys=[None if a is None else y+(w*a if vertical else b) for a,b in zip(u,v)]
+        line,=ax.plot(xs,ys,color=color,lw=2.2)
+        if key is not None:
+            line.set_picker(7)
+            line.set_gid(str(key))
+        if vertical:
+            text(x+1,y+.24,symbol,color,9,key)
+            text(x+1,y-.24,label,INK,8,key)
+        else:
+            text(x,y+.55,symbol,color,9,key)
+            text(x,y-.60,label,INK,8,key)
+
+    if i in (1,2):
+        n=len(values)
+        for k,x in enumerate(values):
+            step=11/n
+            center=.5+step*(k+.5)
+            name=f"R{k+1}"
+            if i==1:
+                part(center,2,step,name,f"{x:.3g}Ω",k)
+            else:
+                wire([.5,11.5],[3.2,3.2])
+                wire([.5,11.5],[.7,.7])
+                if n<=4:
+                    part(center,1.95,2.5,name,"",k,True)
+                if n>4:
+                    wire([center,center],[.7,1.25])
+                    wire([center,center],[2.65,3.2])
+                    line,=ax.plot([center+d for d in (0,.16,-.16,.16,-.16,0)],
+                                  [1.25,1.53,1.81,2.09,2.37,2.65],color=GOLD if selected==k else MINT,lw=2,picker=7)
+                    line.set_gid(str(k))
+                    text(center,3.74,name,MINT,9,k)
+                text(center,.22,f"{x:.3g}Ω",INK,8,k)
+                node(center,3.2)
+                node(center,.7)
+        for x,y in ([(.5,2),(11.5,2)] if i==1 else [(.5,3.2),(.5,.7)]):
+            node(x,y)
+        return
+
+    # Input source, return wire and ground reference.
+    wire([1,1],[0,1.05])
+    wire([1,1],[1.95,3])
+    ax.add_patch(Circle((1,1.5),.45,fill=False,color=BLUE,lw=1.8))
+    if i==4:
+        ax.annotate("",xy=(1,1.85),xytext=(1,1.15),arrowprops=dict(arrowstyle="->",color=BLUE))
+    elif i>=5:
+        text(1,1.52,"∿",BLUE,16)
+    else:
+        text(1,1.68,"+",BLUE,10)
+        text(1,1.32,"−",BLUE,10)
+    text(1,3.56,"I in" if i==4 else "V in",BLUE)
+    wire([1,9],[0,0])
+    wire([5,5],[0,-.2])
+    for k in range(3):
+        w=.38-.12*k
+        wire([5-w,5+w],[-.2-.14*k]*2)
+    if i==4:
+        wire([1,9],[3,3])
+        for j,x in enumerate((4,9)):
+            part(x,1.5,3,"R"+str(j+1),f"{values[j+1]:g}Ω",j+1,True)
+            node(x,3)
+            node(x,0)
+            text(x,3.64,f"I{j+1} ↓",GOLD)
+        return
+    if i==0:
+        r=next(value for name,value,unit in result if name=="Resistance")
+        parts=[("R",f"{r:.4g}Ω",None if mode=="Resistance" else 2)]
+    elif i==3:
+        parts=[("R1",f"{values[1]:g}Ω",1),("R2",f"{values[2]:g}Ω",2)]
+    elif i in (6,7):
+        rc=i==6
+        parts=[("R",f"{values[0]:g}Ω",0),("C" if rc else "L",f"{values[1]:g}"+("µF" if rc else "mH"),1)]
+        if rc != (mode=="Low-pass"):
+            parts.reverse()
+    else:
+        parts=[("RLC"[j],f"{v:g}"+["Ω","mH","µF"][j],j) for j,v in zip(visible(i,mode),values) if j<3]
+        if i==8:
+            parts=parts[1:]+parts[:1]
+    top=parts[:-1]
+    if top:
+        for k,spec in enumerate(top):
+            step=8/len(top)
+            part(1+step*(k+.5),3,step,*spec)
+    else:
+        wire([1,9],[3,3])
+    part(9,1.5,3,*parts[-1],True)
+    if i in (3,6,7,8):
+        wire([9,11],[3,3])
+        node(9,3)
+        node(11,3)
+        text(11,3.58,"V out",GOLD)
+
+
+def draw(fig,i,mode,values,chart,result,selected=None):
     fig.clear()
     if i in (6,7):
-        unit = "µF" if i==6 else "mH"
-        plot(fig, f"{TOOLS[i][:2]} {mode}   ·   {values[0]:g} Ω   ·   {values[1]:g} {unit}", *chart)
-        return
-    if i == 8:
-        f0,lo,hi,q = chart
-        ax = fig.add_subplot(211,facecolor=BG)
-        span = max(math.log(hi/f0)*4,1e-10)
-        xs = [span*k/250 for k in range(-250,251)]
-        freq = [f0*math.exp(x) for x in xs]
-        gain = [-20*math.log10(math.hypot(1,2*q*math.sinh(x))) for x in xs]
-        ax.semilogx(freq,gain,color=BLUE,lw=2)
-        for x in [lo,hi]:
-            ax.axvline(x,color=GOLD,ls="--")
-        ax.scatter([f0],[0],color=MINT)
-        ax.set_xlabel("Frequency (Hz)",color=MUTED)
-        ax.set_ylabel("Gain (dB)",color=MUTED)
-        ax.set_xticks([lo,f0,hi], [f"{v:.6g}" for v in (lo,f0,hi)])
-        ax.minorticks_off()
-        ax.tick_params(colors=INK)
-        ax.grid(alpha=.15)
-        ax = fig.add_subplot(212)
+        plot(fig, f"{TOOLS[i]} · {mode} · {values[2]:g} Hz", *chart)
+        gain,phase=fig.axes
+        grid=fig.add_gridspec(3,1,height_ratios=[1,1,1])
+        gain.set_subplotspec(grid[0])
+        phase.set_subplotspec(grid[1])
+        ax=fig.add_subplot(grid[2])
+    elif i==8:
+        f0,_,_,lo,hi,_=[v for _,v,_ in result]
+        graph=fig.add_subplot(211,facecolor=BG)
+        graph.semilogx(*zip(*chart),color=BLUE,lw=2)
+        for x in (lo,hi):
+            graph.axvline(x,color=GOLD,ls="--")
+        graph.scatter([f0],[0],color=MINT)
+        graph.set_xticks([lo,f0,hi],[f"{v:.7g}" for v in (lo,f0,hi)])
+        graph.minorticks_off()
+        graph.set_xlabel("Frequency (Hz)",color=MUTED)
+        graph.set_ylabel("Gain (dB)",color=MUTED)
+        graph.tick_params(colors=INK)
+        graph.grid(alpha=.15)
+        ax=fig.add_subplot(212)
+        fig.suptitle("Series RLC · voltage across R",color=INK)
     else:
-        ax = fig.add_subplot(111)
-    if i in (1,2,3,4):
-        parts = [(f"R{k+1}",f"{x:.4g} Ω",0 if i<3 else k+1)
-                 for k,x in enumerate(values if i<3 else values[1:])]
-    elif i == 0:
-        r = values[0]/values[1] if mode=="Resistance" else values[-1]
-        parts = [("R",f"{r:.5g} Ω",0 if mode=="Resistance" else 2)]
-    else:
-        parts = [("RLC"[j],f"{x:.4g} "+["Ω","mH","µF"][j],j)
-                 for j,x in zip(visible(i,mode),values) if j<3]
-    schematic(ax,parts,i in (2,4),selected)
-    ax.set_title(FORMULAS[i] if i!=5 or mode=="RLC" else mode+" impedance",color=INK,pad=8)
-
-
+        fig.suptitle(FORMULAS[i] if i!=5 or mode=="RLC" else mode+" impedance",color=INK)
+        ax=fig.add_subplot(111)
+    schematic(ax,i,mode,values,result,selected)
 class Dashboard:
     def __init__(self,root):
         self.root = root
-        self.engine = find_engine()
+        self.engine = None
         root.title("Circuit Analyzer")
         root.geometry("1190x720")
-        root.minsize(990,610)
+        root.minsize(1020,660)
         root.configure(bg=BG)
         self.data = [[tk.StringVar(value=x) for _,x in fields] for fields in FIELDS]
         self.modes = {i:tk.StringVar(value=opts[0]) for i,opts in OPTIONS.items()}
@@ -218,7 +304,7 @@ class Dashboard:
 
     def button(self,parent,text,cmd,color):
         w = tk.Button(parent,text=text,command=cmd,bg=color,fg=INK,activebackground="#245386",
-                      activeforeground=INK,font=("Segoe UI",11),anchor="w",padx=10,pady=6,
+                      activeforeground=INK,font=("Segoe UI",10),anchor="w",padx=10,pady=4,
                       relief="flat",cursor="hand2")
         w.pack(fill="x",pady=2)
         return w
@@ -230,7 +316,7 @@ class Dashboard:
         for w in self.inputs.winfo_children():
             w.destroy()
         self.label(self.inputs,TOOLS[i],15,INK)
-        self.label(self.inputs,"C engine" if self.engine and i in (6,7) else "Python",10,MINT)
+        self.badge = self.label(self.inputs,"Checking engine",10,MUTED)
         self.mode = self.modes[i].get() if i in OPTIONS else ""
         if i in OPTIONS:
             if i==0:
@@ -268,10 +354,15 @@ class Dashboard:
         self.dirty()
         i = self.i
         try:
+            self.engine = find_engine()
+            self.badge.configure(text="C engine",fg=MINT)
             result,self.values,self.chart = solve(i,self.mode,[v.get() for v in self.data[i]],self.engine)
-            draw(self.fig,i,self.mode,self.values,self.chart)
+            self.result = result
+            draw(self.fig,i,self.mode,self.values,self.chart,result)
             self.canvas.draw()
         except (ValueError,ArithmeticError,OSError,subprocess.SubprocessError) as exc:
+            if BUILD in str(exc) or isinstance(exc,(OSError,subprocess.SubprocessError)):
+                self.badge.configure(text="Engine unavailable",fg=GOLD)
             self.note.configure(text=str(exc),fg=GOLD)
             return
         cols = 2 if len(result)==4 else len(result) if len(result)<4 else 3
@@ -299,11 +390,20 @@ class Dashboard:
         if not self.valid or event.artist.get_gid() is None:
             return
         key = int(event.artist.get_gid())
-        if key in self.entries:
+        if self.i in (1,2):
+            entry=self.entries[0]
+            tokens=entry.get().split(",")
+            start=sum(len(t)+1 for t in tokens[:key])
+            entry.focus_set()
+            entry.selection_range(start,start+len(tokens[key]))
+            entry.icursor(start+len(tokens[key]))
+            draw(self.fig,self.i,self.mode,self.values,self.chart,self.result,key)
+            self.canvas.draw_idle()
+        elif key in self.entries:
             entry = self.entries[key]
             entry.focus_set()
             entry.selection_range(0,tk.END)
-            draw(self.fig,self.i,self.mode,self.values,self.chart,key)
+            draw(self.fig,self.i,self.mode,self.values,self.chart,self.result,key)
             self.canvas.draw_idle()
 
     def save(self):

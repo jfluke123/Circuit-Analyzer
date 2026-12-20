@@ -1,6 +1,6 @@
 """Smoke tests for the compiled dashboard. Run python check_dashboard.py."""
 import math
-from dashboard_c import find_engine, solve
+from dashboard import find_engine, solve
 
 def check(engine):
     cases = [
