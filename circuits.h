@@ -1,8 +1,12 @@
-//
-// Created by jfluk on 12/20/2026.
-//
+#ifndef CIRCUITS_H
+#define CIRCUITS_H
 
-#ifndef CIRCUIT_ANALYZER_CIRCUITS_H
-#define CIRCUIT_ANALYZER_CIRCUITS_H
+double calculate_voltage(double current, double resistance);
 
-#endif //CIRCUIT_ANALYZER_CIRCUITS_H
+double calculate_current(double voltage, double resistance);
+
+double calculate_resistance(double voltage, double current);
+
+void ohms_law(void);
+
+#endif

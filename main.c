@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "circuits.h"
 
 void display_menu(void);
 
@@ -31,6 +32,7 @@ int main(void) {
         switch (choice) {
             case 1:
                 printf("Ohm's Law\n");
+                ohms_law();
                 break;
             case 2:
                 printf("Series Resistance\n");
