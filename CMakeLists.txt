@@ -37,3 +37,4 @@ add_executable(Circuit_GUI_Filter
 if(UNIX)
     target_link_libraries(Circuit_GUI_Filter PRIVATE m)
 endif()
+include(Dashboard.cmake)
