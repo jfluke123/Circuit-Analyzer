@@ -44,9 +44,11 @@ int main(void) {
                 break;
             case 4:
                 printf("Voltage Divider\n");
+                voltage_divider();
                 break;
             case 5:
                 printf("Current Divider\n");
+                current_divider();
                 break;
             case 6:
                 printf("Complex Impedance\n");
