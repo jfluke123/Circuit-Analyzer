@@ -5,7 +5,7 @@ project(Circuit_Analyzer C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-# Main circuit analyzer
+# Command-line circuit analyzer
 add_executable(Circuit_Analyzer
         main.c
         circuits.c
@@ -25,16 +25,13 @@ if(UNIX)
     target_link_libraries(Circuit_Tests PRIVATE m)
 endif()
 
+# Enable automated testing
 enable_testing()
 
-add_test(NAME CircuitAnalyzerTests COMMAND Circuit_Tests)
-# GUI calculation engine
-add_executable(Circuit_GUI_Filter
-        gui_filter.c
-        filters.c
+add_test(
+        NAME CircuitAnalyzerTests
+        COMMAND Circuit_Tests
 )
 
-if(UNIX)
-    target_link_libraries(Circuit_GUI_Filter PRIVATE m)
-endif()
+# Graphical interface calculation engine
 include(Dashboard.cmake)
