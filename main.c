@@ -36,9 +36,11 @@ int main(void) {
                 break;
             case 2:
                 printf("Series Resistance\n");
+                series_resistance();
                 break;
             case 3:
                 printf("Parallel Resistance\n");
+                parallel_resistance();
                 break;
             case 4:
                 printf("Voltage Divider\n");
