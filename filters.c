@@ -174,3 +174,114 @@ void rl_filter(void) {
     print_filter_results(response, cutoff,
                          time_constant, frequency);
 }
+
+double calculate_rlc_resonant_frequency(double inductance, double capacitance) {
+
+    return 1.0 / (2.0 * PI * sqrt(inductance * capacitance));
+}
+
+double calculate_rlc_quality_factor(double resistance, double inductance, double capacitance) {
+
+    return sqrt(inductance / capacitance) / resistance;
+}
+
+double calculate_rlc_bandwidth(double resistance, double inductance) {
+
+    return resistance / (2.0 * PI * inductance);
+}
+
+void rlc_resonance(void) {
+
+    double resistance, inductance, capacitance;
+
+    printf("\n----- RLC RESONANCE ANALYSIS -----\n");
+    printf("Series RLC Circuit\n");
+
+    if (!read_positive("Enter resistance (Ohms): ", &resistance))
+        return;
+
+    if (!read_positive("Enter inductance (mH): ", &inductance))
+        return;
+
+    if (!read_positive("Enter capacitance (uF): ", &capacitance))
+        return;
+
+    // Convert to base SI units
+    inductance *= 1e-3;
+    capacitance *= 1e-6;
+
+    // Resonant frequency
+    double f0 = calculate_rlc_resonant_frequency(inductance, capacitance);
+
+    double omega0 = 2.0 * PI * f0;
+
+    // Damping calculations
+    double alpha = resistance / (2.0 * inductance);
+
+    double zeta = alpha / omega0;
+
+    double critical_resistance = 2.0 * sqrt(inductance / capacitance);
+
+    // Quality factor
+    double q = calculate_rlc_quality_factor(resistance, inductance, capacitance);
+
+    // Bandwidth in Hz
+    double bandwidth = calculate_rlc_bandwidth(resistance, inductance);
+
+    // Half-power angular frequencies
+    double root = hypot(alpha, omega0);
+
+    double omega_high = root + alpha;
+
+    double omega_low = omega0 * (omega0 / omega_high);
+
+    // Convert to Hz
+    double f_low = omega_low / (2.0 * PI);
+    double f_high = omega_high / (2.0 * PI);
+
+    printf("\n----- RESONANCE RESULTS -----\n");
+
+    printf("Resonant frequency: %.4f Hz\n", f0);
+
+    printf("Resonant angular frequency: %.4f rad/s\n", omega0);
+
+    printf("Impedance at resonance: %.4f Ohms\n", resistance);
+
+    printf("Quality factor: %.4f\n", q);
+
+    printf("Bandwidth: %.4f Hz\n", bandwidth);
+
+    printf("Lower half-power frequency: %.4f Hz\n", f_low);
+
+    printf("Upper half-power frequency: %.4f Hz\n", f_high);
+
+    printf("\n----- DAMPING ANALYSIS -----\n");
+
+    printf("Damping coefficient: %.4f 1/s\n", alpha);
+
+    printf("Damping ratio: %.4f\n", zeta);
+
+    printf("Critical resistance: %.4f Ohms\n", critical_resistance);
+
+    if (fabs(zeta - 1.0) < 1e-9) {
+
+        printf("Damping type: Critically damped\n");
+
+    } else if (zeta < 1.0) {
+
+        double omega_d = sqrt(omega0 * omega0 - alpha * alpha);
+
+        double f_d = omega_d / (2.0 * PI);
+
+        printf("Damping type: Underdamped\n");
+
+        printf("Damped angular frequency: %.4f rad/s\n",
+               omega_d);
+
+        printf("Damped frequency: %.4f Hz\n", f_d);
+
+    } else {
+
+        printf("Damping type: Overdamped\n");
+    }
+}
