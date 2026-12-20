@@ -5,3 +5,7 @@ build/
 *.o
 *.out
 __pycache__/
+bode_plot.png
+bode_data.csv
+.venv/
+__pycache__/
