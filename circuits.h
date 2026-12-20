@@ -1,0 +1,8 @@
+//
+// Created by jfluk on 12/20/2026.
+//
+
+#ifndef CIRCUIT_ANALYZER_CIRCUITS_H
+#define CIRCUIT_ANALYZER_CIRCUITS_H
+
+#endif //CIRCUIT_ANALYZER_CIRCUITS_H
