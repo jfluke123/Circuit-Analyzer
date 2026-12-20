@@ -52,6 +52,7 @@ int main(void) {
                 break;
             case 6:
                 printf("Complex Impedance\n");
+                complex_impedance();
                 break;
             case 7:
                 printf("RC Filter Analysis\n");

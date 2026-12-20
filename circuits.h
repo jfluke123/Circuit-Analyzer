@@ -1,5 +1,6 @@
 #ifndef CIRCUITS_H
 #define CIRCUITS_H
+#include <complex.h>
 
 double calculate_voltage(double current, double resistance);
 
@@ -24,5 +25,13 @@ double calculate_current_divider(double current, double resistance, double equiv
 void voltage_divider(void);
 
 void current_divider(void);
+
+double complex calculate_resistor_impedance(double resistance);
+
+double complex calculate_inductor_impedance(double inductance, double frequency);
+
+double complex calculate_capacitor_impedance(double capacitance, double frequency);
+
+void complex_impedance(void);
 
 #endif
