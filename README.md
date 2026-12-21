@@ -1,6 +1,7 @@
 # Circuit Analyzer
 
 [![Circuit Analyzer CI](https://github.com/jfluke123/Circuit-Analyzer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jfluke123/Circuit-Analyzer/actions/workflows/ci.yml)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/jfluke123/Circuit-Analyzer/releases/download/v1.0.0/CircuitAnalyzer.exe)
 
 Circuit Analyzer is a desktop calculator for exploring DC circuits, AC impedance, and filter response. Choose one of nine tools, enter component values, and view the results alongside a circuit diagram. For RC and RL filters, the dashboard also plots gain and phase and marks the frequency you select.
 
